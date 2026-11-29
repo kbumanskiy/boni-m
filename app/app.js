@@ -121,6 +121,16 @@ function stopActiveClock() {
 }
 
 let currentTab = 'home';
+// Раздел для статистики (минуты по разделам, M.MODES): меняется вместе с экраном — markMode().
+// Сами часы (mclock) заводятся в разделе «Статистика» вместе с началом занятия.
+let statsMode = 'o';
+let mclock = null;
+const modeOfTab = (tab) => ({ learn: 'l', key: 'k', radiogram: 'r', puzzle: 'g', ref: 'a' })[tab] || 'o';
+// Через пространство имён и с проверкой: при смешанном кэше у старого metrics.js этих функций нет.
+function markMode(mode) {
+  statsMode = mode;
+  if (mclock && typeof M.switchMode === 'function') mclock = M.switchMode(mclock, mode, Date.now());
+}
 // Откуда вошли в настройки — чтобы кнопка «Назад» вернула туда же, а не на главную.
 let settingsFrom = 'home';
 // Раскрыт ли на экране настроек вопрос «Открыть радиограмму со всеми знаками?» (см. knowsCard).
@@ -148,6 +158,7 @@ function go(tab) {
   }
   if (currentTab === 'key' && tab !== 'key') { clearKeyTimers(); if (K && K.detach) K.detach(); }
   currentTab = tab;
+  markMode(modeOfTab(tab));
   A.stopAll();
   [...tabsEl.children].forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   tabsEl.classList.remove('hidden');
@@ -365,6 +376,7 @@ function milestoneBanner(ids) {
 
 // ——————————————————————————— Онбординг (§7.1) ———————————————————————————
 function renderOnboarding() {
+  markMode('o');
   tabsEl.classList.add('hidden');
   screenEl.innerHTML = `
     <div class="center intro">
@@ -830,6 +842,7 @@ const codeAnywhere = (ch) => DATA.CODE_BY_CHAR.en.get(ch) || DATA.CODE_BY_CHAR.r
 function callsignDrill() {
   const call = myCallsign();
   const parts = callsignParts(call, codeAnywhere);
+  markMode('l'); // упражнение на приём — в «Учиться»; currentTab при этом остаётся 'home'
   tabsEl.classList.add('hidden');
   screenEl.innerHTML = `<div class="center intro">
     <h2>Ваш позывной на слух</h2>
@@ -936,6 +949,7 @@ try {
 
 function renderRadiogram() {
   currentTab = 'radiogram';
+  markMode('r');
   tabsEl.classList.add('hidden');
   R = { phase: 'setup', text: '', stop: null, startedAt: 0,
         long: false, played: 0, ended: false, wakeRetried: false, reason: null, timeline: null };
@@ -1460,6 +1474,7 @@ const pzCap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // Вход в режим с плитки — всегда на выбор категорий (возврат из настроек — puzzleResume).
 function renderPuzzle() {
   currentTab = 'puzzle';
+  markMode('g');
   tabsEl.classList.add('hidden');
   // Пометка «Новое» гаснет при первом входе и больше не возвращается.
   if (state.puzzle.isNew) { state.puzzle.isNew = false; persist(); }
@@ -1470,6 +1485,7 @@ function renderPuzzle() {
 // «услышан ли» сигнал). Звук сам не запускается; новая скорость — со следующего «Слушать».
 function puzzleResume() {
   currentTab = 'puzzle';
+  markMode('g');
   tabsEl.classList.add('hidden');
   if (!Z.q) { puzzleEnd(); return; }             // раунд уже на итоге
   // Уход в настройки оборвал звук, а onDone на чужом экране ничего не менял —
@@ -2253,8 +2269,9 @@ function renderSettings() {
     </div>
     <div class="card">
       <div class="eyebrow">Анонимная статистика</div>
-      <p class="muted hint">Приложение сообщает автору только то, что его открывали и сколько
-         минут занимались. Без имени, позывного и прогресса.</p>
+      <p class="muted hint">Приложение сообщает автору, что его открывали и сколько минут
+         занимались в каждом разделе, какой курс выбран, сколько букв освоено и включено ли
+         «Я уже знаю азбуку». Без имени и позывного.</p>
       ${toggleRow('stats', 'Отправлять статистику', s.metrics !== false)}
     </div>
     <div class="card">
@@ -2959,13 +2976,29 @@ function wireMoveOld(where, noBuild = false) {
 // при открытии, при появлении сети и в момент сворачивания: keepalive-запрос доживает,
 // даже если система тут же выгрузит приложение. Ответ не дошёл — событие уйдёт ещё раз
 // при следующем открытии, сервер склеит повтор по ключу.
+//
+// Минуты по разделам (с v30) идут на тех же часах: mclock стартует вместе с sessionStart,
+// экран сменился — markMode() отдаёт прошедшее время прежнему разделу; при сворачивании
+// metrics.js раскладывает ровно min минут по разделам. Вместе с событием — сколько букв
+// освоено, какой курс и «Я уже знаю азбуку» (statsExtra).
 let mstats = M.loadMeta();
 let sessionStart = Date.now();
+mclock = typeof M.modeClock === 'function' ? M.modeClock(statsMode, sessionStart) : null;
 let statsSending = false;
+
+function statsExtra() {
+  const alpha = state.settings.alphabet;
+  const t = state.progress && state.progress[alpha];
+  return { n: (t && t.learnedCount) || 0, tr: alpha, ka: state.settings.knowsAll === true };
+}
 
 function endSession() {
   if (sessionStart == null) return;
-  const ev = M.sessionEvent({ start: sessionStart, end: Date.now(), version: APP_VERSION, day: M.localDay() });
+  const end = Date.now();
+  const clock = mclock && typeof M.switchMode === 'function' ? M.switchMode(mclock, statsMode, end) : null;
+  mclock = null;
+  const ev = M.sessionEvent({ start: sessionStart, end, version: APP_VERSION, day: M.localDay(),
+    modes: clock ? clock.ms : undefined, extra: statsExtra() });
   sessionStart = null;
   if (!M.metricsOn(state.settings)) return;
   mstats = M.enqueue(M.ensureId(mstats), ev);
@@ -3025,7 +3058,10 @@ document.addEventListener('visibilitychange', () => {
     resetKeyHold();
     return;
   }
-  if (sessionStart == null) sessionStart = Date.now();
+  if (sessionStart == null) {
+    sessionStart = Date.now();
+    mclock = typeof M.modeClock === 'function' ? M.modeClock(statsMode, sessionStart) : null;
+  }
   // Другое окно принимало прогресс, пока это было в фоне (замороженная вкладка событие
   // storage могла не получить): перезапускаемся, чтобы не затереть принятое своим снимком.
   if (!frozen && MV.readMark() !== importMark) { restart(); return; }
