@@ -417,7 +417,8 @@ ok(true, 'настройки: тумблеры работают');
 // Анонимная статистика: тумблер есть, по умолчанию включён, выключается и это запоминается.
 const statsBtn = document.querySelector('#stats');
 ok(statsBtn && statsBtn.getAttribute('aria-checked') === 'true', 'настройки: статистика по умолчанию включена');
-ok(text().includes('Без имени, позывного и прогресса'), 'настройки: сказано, что именно уходит');
+ok(text().includes('в каждом разделе') && text().includes('сколько букв освоено') && text().includes('Без имени и позывного'),
+  'настройки: сказано, что именно уходит (разделы, курс, освоено букв)');
 click('#stats');
 await sleep(10);
 ok(JSON.parse(localStorage.getItem('boni_m_state')).settings.metrics === false, 'настройки: статистику можно выключить');
@@ -1033,8 +1034,9 @@ Object.defineProperty(document, 'hidden', { configurable: true, get: () => false
   d5.dispatchEvent(new w5.Event('visibilitychange'));
   await sleep(20);
   const ping5 = sentOut.find((r) => r.url.endsWith('/ping'));
-  ok(ping5 && JSON.parse(ping5.body).events.every((e) => Object.keys(e).sort().join() === 'day,k,min,v'),
-    'статистика после длинной: в событии только четыре поля (k, v, min, day)');
+  ok(ping5 && JSON.parse(ping5.body).events.every((e) => Object.keys(e).every((f) => ['k', 'v', 'min', 'day', 'm', 'n', 'tr', 'ka'].includes(f))
+      && Object.values(e.m || {}).reduce((x, y) => x + y, 0) === e.min),
+    'статистика после длинной: в событии только k, v, min, day, m, n, tr, ka; минуты по разделам в сумме = min');
   Object.defineProperty(d5, 'hidden', { configurable: true, get: () => false });
   d5.dispatchEvent(new w5.Event('visibilitychange'));
   await sleep(10);

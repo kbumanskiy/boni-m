@@ -19,6 +19,12 @@ const { document } = window;
 // Само состояние лежит в test/fixtures-state.mjs (PAPA_OLD_STATE): его же берёт test/move.test.js.
 const OLD_STATE = PAPA_OLD_STATE;
 window.localStorage.setItem('boni_m_state', JSON.stringify(OLD_STATE));
+// Очередь статистики, записанная v29 (четыре поля): телефон был без сети.
+const OLD_QUEUE = { id: '0123456789abcdef', queue: [
+  { k: 'a1b2c3d4', v: 'morse-v29', min: 12, day: '2026-11-27' },
+  { k: 'e5f60718', v: 'morse-v29', min: 4, day: '2026-11-28' },
+] };
+window.localStorage.setItem('boni_m_metrics', JSON.stringify(OLD_QUEUE));
 
 const errors = [];
 window.addEventListener('error', (e) => errors.push(e.error || e.message));
@@ -221,6 +227,18 @@ ok(saved().milestones.radiogram === true, 'радиограмма: веха за
   ok(saved().records.radiogramCpm === rec && saved().profile.points === pts && saved().milestones.radiogram === true,
     'рекорд, очки и веха «Короткой» на месте после «Длинной» с ошибками');
   document.querySelector('#leave').click(); await sleep(20);
+}
+
+// 11) Старая очередь статистики (v29) уходит как была: те же события, тот же номер установки.
+{
+  const { PINGS_URL } = await import('../app/js/support.js');
+  sentOut.length = 0;
+  window.dispatchEvent(new window.Event('online')); await sleep(30);
+  const ping = sentOut.find((r) => r.url === PINGS_URL);
+  ok(ping, 'статистика: старая очередь уходит после обновления');
+  assert.deepEqual(JSON.parse(ping.body), { id: OLD_QUEUE.id, from: 'app', events: OLD_QUEUE.queue });
+  ok(true, 'статистика: события v29 ушли без изменений, номер установки прежний');
+  ok(JSON.parse(window.localStorage.getItem('boni_m_metrics')).queue.length === 0, 'статистика: после ответа сервера очередь пуста');
 }
 
 assert.equal(errors.length, 0, 'необработанные ошибки: ' + errors.map(String).join(' | '));
