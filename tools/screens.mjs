@@ -253,7 +253,7 @@ const VIEWPORT = Object.fromEntries([...FOLD, ...NO_AUDIO, 'onboardstart',
   // «Длина тире»: карточка «Скорость» на самом тесном телефоне.
   'settingsdah',
   // Наборы напевов (v29): выбор в настройках и карточка знака во втором наборе.
-  'settingschants', 'refcardalt',
+  'settingschants', 'refcardalt', 'settingsstats',
 ].map((n) => [n, SMALL]));
 // Первый экран с полем имени: Android 360 и самый тесный 320 (здесь поле заезжало на подпись).
 VIEWPORT.onboarding320 = { width: 320, height: 640 };
@@ -299,6 +299,9 @@ const SCREENS = {
                                     await page.evaluate(() => document.querySelector('#chants').scrollIntoView({ block: 'center' })); await page.waitForTimeout(150); },
   refcardalt: async (page) => { await page.click('[data-tab="ref"]'); await page.waitForTimeout(200);
                                 await page.click('.cell[data-c="Й"]'); await page.waitForTimeout(250); },
+  // Карточка «Анонимная статистика» (v30: текст про разделы, курс, освоенные буквы) — прокрутка к ней.
+  settingsstats: async (page) => { await page.click('#gear'); await page.waitForTimeout(300);
+                                   await page.evaluate(() => document.querySelector('#stats').scrollIntoView({ block: 'center' })); await page.waitForTimeout(150); },
   settingsfast: async (page) => { await page.click('#gear'); await page.waitForTimeout(300);
                                   await page.evaluate(() => document.querySelector('#lchar').scrollIntoView({ block: 'center' })); await page.waitForTimeout(150); },
   settingsknows: async (page) => { await page.click('#gear'); await page.waitForTimeout(300);
