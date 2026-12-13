@@ -3,12 +3,15 @@
 import { KOCH_ORDER_RU, KOCH_ORDER_EN, DIGIT_ORDER, CODE_BY_CHAR, RU_LETTERS } from './data.js';
 import { callsignAvailable } from './callsign.js';
 
-// §8: ранги по числу освоенных букв (learnedCount из 32).
+// §8: ранги по числу освоенных букв (learnedCount из total: 32 в русском курсе, 26 в латинском).
 // «Юный радист» убран намеренно: первое, что видел под шильдиком «ЗВАНИЕ» человек 73 лет
 // с настоящим позывным и стажем. Звания теперь про этап обучения, а не про возраст.
 // «Уверенный приём» тоже заменён — это описание навыка, а не звание.
-export function rankFor(learnedCount, avgAccuracy) {
-  if (learnedCount >= 32 && avgAccuracy >= 0.90) return 'Мастер ключа';
+// total — сколько букв в курсе (13.12.2026, письмо Андрея: латиница «26 из 32», «Мастер ключа»
+// был недостижим). По умолчанию 32: прежний app.js из смешанного кэша зовёт без третьего
+// аргумента и получает ровно прежнее поведение.
+export function rankFor(learnedCount, avgAccuracy, total = 32) {
+  if (learnedCount >= total && avgAccuracy >= 0.90) return 'Мастер ключа';
   if (learnedCount >= 26) return 'Опытный оператор';
   if (learnedCount >= 18) return 'Уверенный оператор';
   if (learnedCount >= 10) return 'Радист';
@@ -115,7 +118,11 @@ export function checkMilestones(state, ctx = {}) {
   if ((state.totalSeconds || 0) >= 600) grant('tenMin');
   if ((track.digitsLearned || 0) >= 10) grant('allDigits');
   if ((track.learnedCount || 0) >= 16) grant('half');
-  if ((track.learnedCount || 0) >= 32) grant('full');
+  // «Весь алфавит» — от длины текущего курса: 32 в русском, 26 в латинском (до 13.12.2026
+  // было жёстко 32, и латинский курс эту веху не давал никогда). Веха «half» оставлена на 16:
+  // иначе латиница с 13–15 буквами получила бы её задним числом (см. ДОРАБОТКИ.md, H22).
+  const total = (state.settings.alphabet === 'en' ? KOCH_ORDER_EN : KOCH_ORDER_RU).length;
+  if ((track.learnedCount || 0) >= total) grant('full');
   if (ctx.callsignReceived) grant('callsign');
   if (ctx.radiogramAccepted) grant('radiogram');
   return newly;

@@ -21,6 +21,27 @@ test('§8: ранги по числу освоенных букв', () => {
   assert.equal(rankFor(32, 0.80), 'Опытный оператор', 'без 90% точности не Мастер');
 });
 
+test('§8: «Мастер ключа» — от длины курса (латиница 26 букв, письмо 13.12.2026)', () => {
+  assert.equal(rankFor(26, 0.95, 26), 'Мастер ключа', 'латиница: все 26 букв и 90% — Мастер');
+  assert.equal(rankFor(26, 0.80, 26), 'Опытный оператор', 'латиница: без 90% точности не Мастер');
+  assert.equal(rankFor(25, 0.95, 26), 'Уверенный оператор', 'латиница: 25 букв — не Мастер');
+  assert.equal(rankFor(26, 0.95, 32), 'Опытный оператор', 'русский: 26 из 32 — как раньше');
+  assert.equal(rankFor(26, 0.95), 'Опытный оператор', 'без третьего аргумента — прежние 32');
+  assert.equal(rankFor(32, 0.95, 32), 'Мастер ключа');
+});
+
+test('§8: веха «Освоен весь алфавит» — от длины курса; русский без изменений', () => {
+  const en = (n) => { const st = defaultState(); st.settings.alphabet = 'en'; st.progress.en.learnedCount = n; return st; };
+  assert.ok(checkMilestones(en(26), { triggers: ['chars'] }).includes('full'), 'латиница 26 — весь алфавит');
+  assert.ok(!checkMilestones(en(25), { triggers: ['chars'] }).includes('full'), 'латиница 25 — ещё нет');
+  // Веха половины не сдвигается для латиницы: 13–15 букв её по-прежнему не дают.
+  assert.ok(!checkMilestones(en(15), { triggers: ['chars'] }).includes('half'), 'латиница 15 — половины ещё нет (порог 16)');
+  const ru = (n) => { const st = defaultState(); st.progress.ru.learnedCount = n; return st; };
+  assert.ok(!checkMilestones(ru(26), { triggers: ['chars'] }).includes('full'), 'русский 26 — не весь алфавит');
+  assert.ok(!checkMilestones(ru(31), { triggers: ['chars'] }).includes('full'), 'русский 31 — не весь алфавит');
+  assert.ok(checkMilestones(ru(32), { triggers: ['chars'] }).includes('full'), 'русский 32 — весь алфавит');
+});
+
 test('§8: серия дней растёт на следующий день, держится в тот же день', () => {
   let s = { current: 0, longest: 0, lastActiveDate: null };
   s = updateStreak(s, '2026-06-13');

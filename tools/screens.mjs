@@ -193,6 +193,15 @@ Object.assign(SEED_PATCH, {
     s.puzzle = { isNew: false };
     return s;
   },
+  // Латинский курс пройден (письмо 13.12.2026, «26 из 32»): главная и «Журнал» считают от 26 —
+  // 26 отметок на главной, «26 / 26», «Мастер ключа», веха «Освоен весь алфавит».
+  homelatin: (s) => { s.settings.alphabet = 'en';
+    s.progress.en = { learnedCount: 26, digitsLearned: 10, parked: [], lastFirst: 'K', recent: Array(20).fill(1),
+      perChar: { E: { correct: 57, total: 60 }, T: { correct: 47, total: 50 }, K: { correct: 38, total: 40 } } };
+    s.milestones = { ...s.milestones, first4: true, half: true, allDigits: true, full: true, callsign: true };
+    s.puzzle = { isNew: false };
+    return s; },
+  cabinetlatin: (s) => SEED_PATCH.homelatin(s),
   puzzlecats: (s) => { s.puzzle = { isNew: false, word: { seen: [], last: null, solved: ['w01', 'w02', 'w05'] },
     story: { seen: [], last: null, solved: ['s01'] } }; return s; },
   puzzleq:      (s) => forceQ(s, 'riddle', 'r08'),   // самый длинный текст каталога
@@ -306,6 +315,8 @@ const SCREENS = {
                              await page.click('.seg [data-m="free"]'); await page.waitForTimeout(300); },
   ref:     async (page) => { await page.click('[data-tab="ref"]'); await page.waitForTimeout(300); },
   cabinet: async (page) => { await page.click('[data-tab="cabinet"]'); await page.waitForTimeout(300); },
+  homelatin: async () => {},
+  cabinetlatin: async (page) => { await page.click('[data-tab="cabinet"]'); await page.waitForTimeout(300); },
   // Настройки уехали из «Журнала» на свой экран — снимать обязательно: именно там
   // теперь живут выбор азбуки, скорость знака в зн/мин, тон и резервная копия.
   settings: async (page) => { await page.click('[data-tab="cabinet"]'); await page.waitForTimeout(200);
@@ -616,7 +627,7 @@ FAST_AUDIO.add('learnright');
 // Главная, Ключ, Азбука, Журнал, настройки, «Свой позывной», радиограмма и Радиоигра —
 // на 360, 320 и с крупным шрифтом. Посев, звук и подставленные адреса — как у основного кадра.
 // Экраны, которые и так снимаются на 360 (Радиоигра), получают только 320 и big.
-for (const base of ['home', 'homecall', 'key', 'keyz', 'key3', 'keyo', 'key0', 'keyfree', 'keyverdict', 'ref', 'refdigits', 'refpunct', 'refen', 'refcard',
+for (const base of ['home', 'homecall', 'homelatin', 'cabinetlatin', 'key', 'keyz', 'key3', 'keyo', 'key0', 'keyfree', 'keyverdict', 'ref', 'refdigits', 'refpunct', 'refen', 'refcard',
   'cabinet', 'settings', 'settingsfast', 'settingsknows', 'settingsrecask', 'settingschants', 'refcardalt', 'callsign', 'radiogram', 'radiogramall', 'radiogramresult', 'radiogramlongresult',
   'puzzlecats', 'puzzleq', 'puzzleqwrong', 'puzzlecode', 'puzzlereveal',
   // Подсказка «Учиться» со всем алфавитом: самые длинные напевы (русские и латинские).

@@ -438,13 +438,20 @@ function onboardingStep2() {
   });
 }
 
+// Сколько букв в текущем курсе: 32 в русском, 26 в латинском. Через DATA, а не P.letterOrder:
+// не зависеть от версии progress.js в смешанном кэше. До 13.12.2026 здесь всегда было 32,
+// и латиница показывала «Освоено: 26 из 32» (письмо Андрея).
+function letterTotal() {
+  return (state.settings.alphabet === 'en' ? DATA.KOCH_ORDER_EN : DATA.KOCH_ORDER_RU).length;
+}
+
 // ——————————————————————————— Главная (§7.1) ———————————————————————————
 function renderHome() {
   const t = track();
   P.ensureStarted(t);
   const learned = t.learnedCount;
-  const total = DATA.KOCH_ORDER_RU.length;
-  const rank = G.rankFor(learned, G.avgAccuracy(t));
+  const total = letterTotal();
+  const rank = G.rankFor(learned, G.avgAccuracy(t), total);
   const greeted = state._greeted ? 'С возвращением' : 'Здравствуйте';
   state._greeted = true;
   // Ещё ни разу не отвечал (и журнал пуст) — «Начать», а не «Продолжить», и повторять
@@ -2131,7 +2138,7 @@ function wireFeedback() {
 
 function renderCabinet() {
   const t = track();
-  const rank = G.rankFor(t.learnedCount, G.avgAccuracy(t));
+  const rank = G.rankFor(t.learnedCount, G.avgAccuracy(t), letterTotal());
   const s = state.settings;
   const ms = Object.values(G.MILESTONES).map((m) => {
     const done = !!state.milestones[m.id];
@@ -2157,7 +2164,7 @@ function renderCabinet() {
     <div class="card">
       <div class="eyebrow">Мои успехи</div>
       <ul class="list">
-        <li><span>Освоено букв</span><span class="num">${t.learnedCount} / 32</span></li>
+        <li><span>Освоено букв</span><span class="num">${t.learnedCount} / ${letterTotal()}</span></li>
         <li><span>Освоено цифр</span><span class="num">${t.digitsLearned} / 10</span></li>
         <li><span>Дней подряд сейчас</span><span class="num">${state.streak.current}</span></li>
         <li><span>Лучший результат</span><span class="num">${state.streak.longest} дн.</span></li>
@@ -2318,8 +2325,12 @@ function renderSettings() {
   $('#vib').addEventListener('click', () => { s.vibration = !s.vibration; persist(); renderSettings(); });
   $('#ansnd').addEventListener('click', () => { s.answerSound = s.answerSound === false; persist(); renderSettings(); });
   $('#stats').addEventListener('click', () => { s.metrics = s.metrics === false; if (!s.metrics) statsOff(); persist(); renderSettings(); });
-  $('#lang-ru').addEventListener('click', () => { s.alphabet = 'ru'; persist(); renderSettings(); });
-  $('#lang-en').addEventListener('click', () => { s.alphabet = 'en'; persist(); renderSettings(); });
+  // Смена азбуки: заслуги выбранного курса (например, все 26 латинских букв, пройденные до
+  // 13.12.2026, когда «весь алфавит» считался от 32) доначисляются ТИХО, как при запуске, —
+  // иначе «Новая веха!» выпала бы посреди первого же занятия за давнее.
+  const pickAlphabet = (a) => { s.alphabet = a; G.checkMilestones(state, { triggers: ['chars'] }); persist(); renderSettings(); };
+  $('#lang-ru').addEventListener('click', () => pickAlphabet('ru'));
+  $('#lang-en').addEventListener('click', () => pickAlphabet('en'));
   ['auto', 'light', 'dark'].forEach((mode) => {
     $(`#theme-${mode}`).addEventListener('click', () => { s.theme = mode; persist(); applyTheme(); renderSettings(); });
   });
