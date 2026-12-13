@@ -105,3 +105,11 @@ test('адрес инструкции: пустой прячет карточк�
     assert.equal(new URL(GUIDE_URL).hostname, 'morse73.ru');
   }
 });
+
+test('форма обратной связи без поля имени (13.12.2026)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../app/app.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('id="fb-msg"') && src.includes('id="fb-who"'));
+  assert.ok(!src.includes('fb-name'), 'поля имени в форме быть не должно');
+  assert.ok(!/body: JSON\.stringify\(\{[^}]*\bname\b/.test(src), 'имя не отправляется');
+});

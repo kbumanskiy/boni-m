@@ -18,7 +18,7 @@ import { glyphKind, glyphText, glyphName } from './js/glyph.js';
 import { normalizeCallsign, callsignParts } from './js/callsign.js';
 import * as RG from './js/radiogram.js';
 import * as PZ from './js/puzzle.js';
-import { donateUrl, feedbackUrl, pingUrl, validateFeedback, MESSAGE_MAX, CONTACT_MAX, NAME_MAX } from './js/support.js';
+import { donateUrl, feedbackUrl, pingUrl, validateFeedback, MESSAGE_MAX, CONTACT_MAX } from './js/support.js';
 import * as M from './js/metrics.js';
 import * as MV from './js/move.js';
 import { APP_VERSION } from './js/version.js';
@@ -1764,7 +1764,7 @@ function renderKey() {
       <div class="card task">
         <div>
           <div class="eyebrow">Отстучите</div>
-          <div class="taskchar">${esc(glyphText(K.target))}</div>
+          <div class="taskchar">${esc(glyphText(K.target))}</div>${glyphKind(K.target) ? `<div class="kind kind-task">${glyphKind(K.target)}</div>` : ''}
         </div>
         <button class="btn secondary" id="sample">${ICON.sound(24)} Послушать</button>
       </div>
@@ -1947,13 +1947,13 @@ function decodeKey() {
           <button class="btn secondary" id="againkey">Отстучать ещё раз</button>`;
       } else if (ok) {
         el.className = 'keyverdict ok';
-        el.innerHTML = `<div class="verdict">${ICON.check(26)} Верно — ${esc(glyphText(found))}</div>
+        el.innerHTML = `<div class="verdict">${ICON.check(26)} Верно — ${esc(glyphText(found))}${glyphKind(found) ? ` (${glyphKind(found)})` : ''}</div>
           <button class="btn" id="nextkey">Следующий знак</button>`;
       } else {
         el.className = 'keyverdict no';
         // «Вышло» рисуем по ФАКТИЧЕСКИМ удержаниям: видно, что точка вышла длинной,
         // а не просто «получилась другая буква».
-        el.innerHTML = `<div class="verdict">Вышло «${esc(glyphText(found))}», а нужно «${esc(glyphText(K.target))}»</div>
+        el.innerHTML = `<div class="verdict">Вышло «${esc(glyphText(found))}»${glyphKind(found) ? ` (${glyphKind(found)})` : ''}, а нужно «${esc(glyphText(K.target))}»${glyphKind(K.target) ? ` (${glyphKind(K.target)})` : ''}</div>
           <div class="cmp"><span class="eyebrow">Вышло</span>${traceOfHolds(holds, keyDit)}</div>
           <div class="cmp"><span class="eyebrow">Нужно</span>${traceOfCode(codeOf(K.target))}</div>
           <button class="btn secondary" id="againkey">Отстучать ещё раз</button>`;
@@ -2080,9 +2080,7 @@ function feedbackCard() {
     <label for="fb-msg">Сообщение</label>
     <textarea id="fb-msg" maxlength="${MESSAGE_MAX}" rows="4"
       placeholder="Например: хочу, чтобы буквы можно было повторять по одной"></textarea>
-    <label for="fb-name">Как вас зовут <span class="muted">— необязательно</span></label>
-    <input type="text" id="fb-name" maxlength="${NAME_MAX}" placeholder="чтобы ответить по имени">
-    <label for="fb-who">Как с вами связаться <span class="muted">— если ждёте ответа</span></label>
+    <label for="fb-who">Как вам ответить <span class="muted">— если ждёте ответа</span></label>
     <input type="text" id="fb-who" maxlength="${CONTACT_MAX}" placeholder="почта или телеграм">
     <button class="btn secondary" id="fb-send">${ICON.send(24)} Отправить</button>
     <p class="fb-status" id="fb-status" role="status" aria-live="polite"></p>
@@ -2100,7 +2098,6 @@ function wireFeedback() {
 
   btn.addEventListener('click', async () => {
     const check = validateFeedback({ message: $('#fb-msg').value, contact: $('#fb-who').value });
-    const name = $('#fb-name').value.trim().slice(0, NAME_MAX);
     if (!check.ok) { say(check.error, 'no'); return; }
     if (navigator.onLine === false) {
       say('Нет интернета. Текст никуда не денется — отправьте, когда появится связь.', 'no');
@@ -2117,7 +2114,7 @@ function wireFeedback() {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message: check.message, name, contact: check.contact, from: 'app' }),
+        body: JSON.stringify({ message: check.message, contact: check.contact, from: 'app' }),
         signal: stop.signal,
       });
       if (!res.ok) throw new Error(String(res.status));

@@ -115,6 +115,10 @@ if (PUBLIC) SEED.profile = { name: 'Радист', callsign: 'DEMO', points: 148
 // Отдельным экранам нужно своё состояние. Менять его на странице бесполезно: при каждой
 // навигации initScript кладёт исходное обратно, — поэтому правим сам посев до запуска.
 const SEED_PATCH = {
+  keyz: (s) => { s.progress.ru.learnedCount = 33; s.progress.ru.digitsLearned = 10; return s; },
+  key3: (s) => SEED_PATCH.keyz(s),
+  keyo: (s) => SEED_PATCH.keyz(s),
+  key0: (s) => SEED_PATCH.keyz(s),
   // Контрольная радиограмма открывается после двадцати знаков. Даём весь алфавит
   // и цифры: иначе не снять ни выбор «Цифры», ни смешанный текст.
   radiogram: (s) => { s.progress.ru.learnedCount = 33; s.progress.ru.digitsLearned = 10; return s; },
@@ -254,6 +258,8 @@ const VIEWPORT = Object.fromEntries([...FOLD, ...NO_AUDIO, 'onboardstart',
   'settingsdah',
   // Наборы напевов (v29): выбор в настройках и карточка знака во втором наборе.
   'settingschants', 'refcardalt', 'settingsstats',
+  // «Ключ» с подписью под знаком (H21) — тоже на самом тесном телефоне.
+  'keyz', 'key3', 'keyo', 'key0',
 ].map((n) => [n, SMALL]));
 // Первый экран с полем имени: Android 360 и самый тесный 320 (здесь поле заезжало на подпись).
 VIEWPORT.onboarding320 = { width: 320, height: 640 };
@@ -277,10 +283,25 @@ async function puzzleSolve(page, cat) {
 }
 
 // Как дойти до каждого экрана. Возвращает функцию, которую выполняем на странице.
+// Нажимать «Другой знак», пока на «Ключе» не выпадет нужный (весь алфавит и цифры открыты посевом).
+async function pickKeyTarget(page, want) {
+  await page.click('[data-tab="key"]'); await page.waitForTimeout(300);
+  const shown = (w) => page.evaluate((c) => { const t = document.querySelector('.taskchar')?.textContent.trim(); return t === (c === '0' ? 'Ø' : c); }, w);
+  for (let i = 0; i < 600 && !(await shown(want)); i++) await page.click('#newtarget');
+  if (!(await shown(want))) throw new Error('key: не выпал знак ' + want);
+  await page.evaluate(() => { window.scrollTo(0, 0); document.scrollingElement && (document.scrollingElement.scrollTop = 0); document.querySelector('#screen')?.scrollTo?.(0, 0); });
+  await page.waitForTimeout(150);
+}
+
 const SCREENS = {
   home:    async () => {},
   learn:   async (page) => { await page.click('[data-tab="learn"]'); await page.waitForTimeout(900); },
   key:     async (page) => { await page.click('[data-tab="key"]'); await page.waitForTimeout(300); },
+  // «Ключ → Тренировка» с заданным знаком (H21, 13.12.2026): З (буква), 3 (цифра), О (буква), 0 (Ø).
+  keyz: async (page) => pickKeyTarget(page, 'З'),
+  key3: async (page) => pickKeyTarget(page, '3'),
+  keyo: async (page) => pickKeyTarget(page, 'О'),
+  key0: async (page) => pickKeyTarget(page, '0'),
   keyfree: async (page) => { await page.click('[data-tab="key"]'); await page.waitForTimeout(200);
                              await page.click('.seg [data-m="free"]'); await page.waitForTimeout(300); },
   ref:     async (page) => { await page.click('[data-tab="ref"]'); await page.waitForTimeout(300); },
@@ -595,7 +616,7 @@ FAST_AUDIO.add('learnright');
 // Главная, Ключ, Азбука, Журнал, настройки, «Свой позывной», радиограмма и Радиоигра —
 // на 360, 320 и с крупным шрифтом. Посев, звук и подставленные адреса — как у основного кадра.
 // Экраны, которые и так снимаются на 360 (Радиоигра), получают только 320 и big.
-for (const base of ['home', 'homecall', 'key', 'keyfree', 'keyverdict', 'ref', 'refdigits', 'refpunct', 'refen', 'refcard',
+for (const base of ['home', 'homecall', 'key', 'keyz', 'key3', 'keyo', 'key0', 'keyfree', 'keyverdict', 'ref', 'refdigits', 'refpunct', 'refen', 'refcard',
   'cabinet', 'settings', 'settingsfast', 'settingsknows', 'settingsrecask', 'settingschants', 'refcardalt', 'callsign', 'radiogram', 'radiogramall', 'radiogramresult', 'radiogramlongresult',
   'puzzlecats', 'puzzleq', 'puzzleqwrong', 'puzzlecode', 'puzzlereveal',
   // Подсказка «Учиться» со всем алфавитом: самые длинные напевы (русские и латинские).

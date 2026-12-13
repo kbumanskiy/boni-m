@@ -847,3 +847,7 @@ textarea{
 .mv-ver .btn{margin:6px 0;}
 .mv-versions{margin-top:14px;}
 #m-note:empty{display:none;}
+
+/* «Ключ → Тренировка»: подпись «буква/цифра» под заданием З или 3 (13.12.2026, H21).
+   Тот же класс .kind и то же слово из glyphKind, что в «Учиться». */
+.card.task .kind-task{margin-top:2px;}
