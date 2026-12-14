@@ -3042,8 +3042,8 @@ function endSession() {
   const end = Date.now();
   const clock = mclock && typeof M.switchMode === 'function' ? M.switchMode(mclock, statsMode, end) : null;
   mclock = null;
-  // Звук ещё играет в момент сворачивания (stopAll — следом): это тоже активность.
-  if (typeof A.isPlaying === 'function' && A.isPlaying()) statsTouch();
+  // Хвост до сворачивания — по правилу простоя (activityStop). Если звук ещё играл,
+  // последний пульс был не раньше 30 с назад — хвост засчитается сам.
   const activity = aclock && typeof M.activityStop === 'function' ? M.activityStop(aclock, end) : undefined;
   aclock = null;
   if (pulseTimer != null) { clearInterval(pulseTimer); pulseTimer = null; }
