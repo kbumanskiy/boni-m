@@ -17,6 +17,13 @@ let rafId = null;
 // а брошенный цикл ожидания достукивался до экрана, которого уже нет.
 let generation = 0;
 
+// Метка «звучит» для статистики (с v32): номер проигрывания, которое ещё не доиграло.
+// Ставится в начале playCode/playSequence, снимается перед onDone; любой stopAll (уход
+// с экрана, сворачивание, новый знак) поднимает generation — и метка гаснет сама, даже
+// если onDone так и не пришёл. Иначе оборванный звук держал бы «занят» вечно.
+let playingGen = 0;
+export function isPlaying() { return playingGen !== 0 && playingGen === generation; }
+
 // Что известно о звуке (раздел 10 ТЗ длинных радиограмм). Только для честной надписи
 // и строки в настройках — на планирование тонов не влияет:
 //   'idle'        — ещё ничего не играли;
@@ -155,12 +162,13 @@ export function playCode(code, settings, { onFlash, onDone } = {}) {
   if (!c) { if (onDone) onDone(true); return () => {}; }
   stopAll();
   const mine = ++generation;
+  playingGen = mine;
 
   whenRunning(c, (awake) => {
     if (mine !== generation) return; // нас уже сменили другим знаком или уходом с экрана
     // Разбудить контекст не удалось (айфон позволяет это только по касанию). Молчим,
     // но управление возвращаем сразу: иначе занятие зависнет с серыми кнопками.
-    if (!awake) { status = 'asleep'; if (onFlash) onFlash(null); if (onDone) onDone(false); return; }
+    if (!awake) { status = 'asleep'; playingGen = 0; if (onFlash) onFlash(null); if (onDone) onDone(false); return; }
 
     // dahUnits — только из учебных вызовов app.js (withDah); хранимое settings.dahRatio
     // здесь не читать, иначе оно протечёт в радиограмму (ТЗ-длина-тире.md, 3.2).
@@ -191,6 +199,7 @@ export function playCode(code, settings, { onFlash, onDone } = {}) {
       }
       if (now >= endTime) {
         status = 'running';
+        playingGen = 0;
         if (onFlash) onFlash(null);
         if (onDone) onDone(true);
         return;
@@ -215,10 +224,11 @@ export function playSequence(chars, codeOf, settings, { onDone, onFlash, onChar 
   if (!c) { if (onDone) onDone(true); return () => {}; }
   stopAll();
   const mine = ++generation;
+  playingGen = mine;
 
   whenRunning(c, (awake) => {
     if (mine !== generation) return;
-    if (!awake) { status = 'asleep'; if (onFlash) onFlash(false); if (onDone) onDone(false); return; }
+    if (!awake) { status = 'asleep'; playingGen = 0; if (onFlash) onFlash(false); if (onDone) onDone(false); return; }
 
     // dahUnits — как в playCode: только от withDah в app.js. Паузам (charTiming) он не нужен.
     const { toneHz = 600, volume = 0.5, charWpm = 18, effWpm = 9, dahUnits = 3 } = settings;
@@ -254,6 +264,7 @@ export function playSequence(chars, codeOf, settings, { onDone, onFlash, onChar 
       }
       if (now >= endTime) {
         status = 'running';
+        playingGen = 0;
         if (onFlash) onFlash(false);
         if (onChar) onChar(null);
         if (onDone) onDone(true);

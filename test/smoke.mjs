@@ -417,8 +417,11 @@ ok(true, 'настройки: тумблеры работают');
 // Анонимная статистика: тумблер есть, по умолчанию включён, выключается и это запоминается.
 const statsBtn = document.querySelector('#stats');
 ok(statsBtn && statsBtn.getAttribute('aria-checked') === 'true', 'настройки: статистика по умолчанию включена');
-ok(text().includes('в каждом разделе') && text().includes('сколько букв освоено') && text().includes('Без имени и позывного'),
+const flat = () => text().replace(/\s+/g, ' '); // переносы строк в шаблоне браузер схлопывает в пробел
+ok(flat().includes('в каких разделах') && flat().includes('сколько букв освоено') && flat().includes('Без имени и позывного'),
   'настройки: сказано, что именно уходит (разделы, курс, освоено букв)');
+ok(flat().includes('действительно занимались') && flat().includes('открыто без дела, не считается'),
+  'настройки: сказано, что простой не считается (v32)');
 click('#stats');
 await sleep(10);
 ok(JSON.parse(localStorage.getItem('boni_m_state')).settings.metrics === false, 'настройки: статистику можно выключить');
@@ -1028,15 +1031,16 @@ Object.defineProperty(document, 'hidden', { configurable: true, get: () => false
     ok(d5.querySelectorAll('.rg-group').length === 30, 'разметка: групп по-прежнему 30');
   }
 
-  // Статистика наружу — те же четыре поля и после длинной радиограммы.
+  // Статистика наружу — только известные поля и после длинной радиограммы (с v32 ещё a, s, sl;
+  // минуты по разделам в сумме = a — минутам активности).
   sentOut.length = 0;
   Object.defineProperty(d5, 'hidden', { configurable: true, get: () => true });
   d5.dispatchEvent(new w5.Event('visibilitychange'));
   await sleep(20);
   const ping5 = sentOut.find((r) => r.url.endsWith('/ping'));
-  ok(ping5 && JSON.parse(ping5.body).events.every((e) => Object.keys(e).every((f) => ['k', 'v', 'min', 'day', 'm', 'n', 'tr', 'ka'].includes(f))
-      && Object.values(e.m || {}).reduce((x, y) => x + y, 0) === e.min),
-    'статистика после длинной: в событии только k, v, min, day, m, n, tr, ka; минуты по разделам в сумме = min');
+  ok(ping5 && JSON.parse(ping5.body).events.every((e) => Object.keys(e).every((f) => ['k', 'v', 'min', 'day', 'm', 'n', 'tr', 'ka', 'a', 's', 'sl'].includes(f))
+      && Object.values(e.m || {}).reduce((x, y) => x + y, 0) === e.a && e.a <= e.min && e.sl.reduce((x, y) => x + y, 0) === e.s),
+    'статистика после длинной: в событии только k, v, min, day, m, n, tr, ka, a, s, sl; сумма по разделам = a ≤ min, сумма sl = s');
   Object.defineProperty(d5, 'hidden', { configurable: true, get: () => false });
   d5.dispatchEvent(new w5.Event('visibilitychange'));
   await sleep(10);

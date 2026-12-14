@@ -19,10 +19,11 @@ const { document } = window;
 // Само состояние лежит в test/fixtures-state.mjs (PAPA_OLD_STATE): его же берёт test/move.test.js.
 const OLD_STATE = PAPA_OLD_STATE;
 window.localStorage.setItem('boni_m_state', JSON.stringify(OLD_STATE));
-// Очередь статистики, записанная v29 (четыре поля): телефон был без сети.
+// Очередь статистики, записанная v29 (четыре поля) и v31 (с m/n/tr/ka): телефон был без сети.
 const OLD_QUEUE = { id: '0123456789abcdef', queue: [
   { k: 'a1b2c3d4', v: 'morse-v29', min: 12, day: '2026-11-27' },
   { k: 'e5f60718', v: 'morse-v29', min: 4, day: '2026-11-28' },
+  { k: '9a8b7c6d', v: 'morse-v31', min: 7, day: '2026-12-13', m: { l: 5, o: 2 }, n: 9, tr: 'ru', ka: 0 },
 ] };
 window.localStorage.setItem('boni_m_metrics', JSON.stringify(OLD_QUEUE));
 
@@ -237,8 +238,19 @@ ok(saved().milestones.radiogram === true, 'радиограмма: веха за
   const ping = sentOut.find((r) => r.url === PINGS_URL);
   ok(ping, 'статистика: старая очередь уходит после обновления');
   assert.deepEqual(JSON.parse(ping.body), { id: OLD_QUEUE.id, from: 'app', events: OLD_QUEUE.queue });
-  ok(true, 'статистика: события v29 ушли без изменений, номер установки прежний');
+  ok(true, 'статистика: события v29 и v31 ушли без изменений, номер установки прежний');
   ok(JSON.parse(window.localStorage.getItem('boni_m_metrics')).queue.length === 0, 'статистика: после ответа сервера очередь пуста');
+  // Новое занятие (v32) — уже с часами активности: a, s, sl.
+  sentOut.length = 0;
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  document.dispatchEvent(new window.Event('visibilitychange')); await sleep(30);
+  const fresh = sentOut.find((r) => r.url === PINGS_URL);
+  const ev = fresh && JSON.parse(fresh.body).events;
+  ok(ev && ev.length === 1 && Number.isInteger(ev[0].a) && Number.isInteger(ev[0].s) && Array.isArray(ev[0].sl) && ev[0].sl.length === 6,
+    'статистика: новое занятие уходит с a, s, sl');
+  ok(ev[0].a <= ev[0].min && ev[0].sl.reduce((x, y) => x + y, 0) === ev[0].s, 'статистика: a ≤ min, сумма sl = s');
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+  document.dispatchEvent(new window.Event('visibilitychange')); await sleep(20);
 }
 
 assert.equal(errors.length, 0, 'необработанные ошибки: ' + errors.map(String).join(' | '));

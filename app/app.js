@@ -125,11 +125,19 @@ let currentTab = 'home';
 // Сами часы (mclock) заводятся в разделе «Статистика» вместе с началом занятия.
 let statsMode = 'o';
 let mclock = null;
+// Часы активности (с v32, M.activityClock): простой дольше M.IDLE_MS не засчитывается.
+// Объявлены здесь, а не в разделе «Статистика»: markMode зовётся уже при первом рисовании экрана.
+let aclock = null;
 const modeOfTab = (tab) => ({ learn: 'l', key: 'k', radiogram: 'r', puzzle: 'g', ref: 'a' })[tab] || 'o';
 // Через пространство имён и с проверкой: при смешанном кэше у старого metrics.js этих функций нет.
 function markMode(mode) {
   statsMode = mode;
   if (mclock && typeof M.switchMode === 'function') mclock = M.switchMode(mclock, mode, Date.now());
+  if (aclock && typeof M.activityMode === 'function') aclock = M.activityMode(aclock, mode, Date.now());
+}
+// Сигнал активности для статистики: касание, клавиша, телеграфный ключ, пульс звука.
+function statsTouch() {
+  if (aclock && typeof M.activityTouch === 'function') aclock = M.activityTouch(aclock, Date.now());
 }
 // Откуда вошли в настройки — чтобы кнопка «Назад» вернула туда же, а не на главную.
 let settingsFrom = 'home';
@@ -1911,6 +1919,7 @@ function keyPadDown() {
   clearKeyTimers(); // новое нажатие отменяет ожидание конца знака/пробела
   K.holdStart = Date.now();
   $('#pad').classList.add('down');
+  statsTouch();
   A.keyDown(state.settings.toneHz, state.settings.volume);
   vibrate(15);
 }
@@ -1919,6 +1928,7 @@ function keyPadUp() {
   const hold = (Date.now() - K.holdStart) / 1000;
   K.holdStart = null;
   $('#pad').classList.remove('down');
+  statsTouch();
   A.keyUp();
   const th = keyThresholds(state.settings.keyWpm);
   if (hold < th.debounceMin) return; // фильтр дребезга (§13.7)
@@ -2273,9 +2283,10 @@ function renderSettings() {
     </div>
     <div class="card">
       <div class="eyebrow">Анонимная статистика</div>
-      <p class="muted hint">Приложение сообщает автору, что его открывали и сколько минут
-         занимались в каждом разделе, какой курс выбран, сколько букв освоено и включено ли
-         «Я уже знаю азбуку». Без имени и позывного.</p>
+      <p class="muted hint">Приложение сообщает автору, что его открывали, сколько минут
+         вы действительно занимались и в каких разделах, какой курс выбран, сколько букв
+         освоено и включено ли «Я уже знаю азбуку». Время, когда приложение открыто без дела,
+         не считается. Без имени и позывного.</p>
       ${toggleRow('stats', 'Отправлять статистику', s.metrics !== false)}
     </div>
     <div class="card">
@@ -2989,10 +3000,36 @@ function wireMoveOld(where, noBuild = false) {
 // экран сменился — markMode() отдаёт прошедшее время прежнему разделу; при сворачивании
 // metrics.js раскладывает ровно min минут по разделам. Вместе с событием — сколько букв
 // освоено, какой курс и «Я уже знаю азбуку» (statsExtra).
+//
+// С v32 рядом идут часы активности (aclock): касания, клавиши, телеграфный ключ и пульс,
+// пока звучит морзянка (раз в M.PULSE_MS). Простой дольше M.IDLE_MS не засчитывается;
+// из них — a, s, sl, а m раскладывается по засчитанному времени. min считается как раньше.
+// Всё через пространство имён и с проверкой: при смешанном кэше старый metrics.js
+// (без activity*) даёт событие v30, старый audio.js (без isPlaying) — без пульса.
 let mstats = M.loadMeta();
-let sessionStart = Date.now();
-mclock = typeof M.modeClock === 'function' ? M.modeClock(statsMode, sessionStart) : null;
+let sessionStart = null;
+let pulseTimer = null;
 let statsSending = false;
+
+function startSession() {
+  sessionStart = Date.now();
+  mclock = typeof M.modeClock === 'function' ? M.modeClock(statsMode, sessionStart) : null;
+  aclock = typeof M.activityClock === 'function' ? M.activityClock(statsMode, sessionStart) : null;
+  if (aclock && pulseTimer == null) {
+    pulseTimer = setInterval(() => {
+      if (typeof A.isPlaying === 'function' && A.isPlaying()) statsTouch();
+    }, M.PULSE_MS || 30000);
+    // Только для Node (тесты): таймер не держит процесс. В браузере это число — без unref.
+    pulseTimer?.unref?.();
+  }
+}
+startSession();
+
+// Захват и passive: сигнал приходит раньше обработчиков экрана и ничего им не мешает.
+// click — для чтения с экрана (TalkBack, VoiceOver): там нажатие часто приходит без pointerdown.
+for (const type of ['pointerdown', 'touchstart', 'keydown', 'click']) {
+  document.addEventListener(type, statsTouch, { capture: true, passive: true });
+}
 
 function statsExtra() {
   const alpha = state.settings.alphabet;
@@ -3005,8 +3042,13 @@ function endSession() {
   const end = Date.now();
   const clock = mclock && typeof M.switchMode === 'function' ? M.switchMode(mclock, statsMode, end) : null;
   mclock = null;
+  // Звук ещё играет в момент сворачивания (stopAll — следом): это тоже активность.
+  if (typeof A.isPlaying === 'function' && A.isPlaying()) statsTouch();
+  const activity = aclock && typeof M.activityStop === 'function' ? M.activityStop(aclock, end) : undefined;
+  aclock = null;
+  if (pulseTimer != null) { clearInterval(pulseTimer); pulseTimer = null; }
   const ev = M.sessionEvent({ start: sessionStart, end, version: APP_VERSION, day: M.localDay(),
-    modes: clock ? clock.ms : undefined, extra: statsExtra() });
+    modes: clock ? clock.ms : undefined, extra: statsExtra(), activity: activity || undefined });
   sessionStart = null;
   if (!M.metricsOn(state.settings)) return;
   mstats = M.enqueue(M.ensureId(mstats), ev);
@@ -3066,10 +3108,7 @@ document.addEventListener('visibilitychange', () => {
     resetKeyHold();
     return;
   }
-  if (sessionStart == null) {
-    sessionStart = Date.now();
-    mclock = typeof M.modeClock === 'function' ? M.modeClock(statsMode, sessionStart) : null;
-  }
+  if (sessionStart == null) startSession();
   // Другое окно принимало прогресс, пока это было в фоне (замороженная вкладка событие
   // storage могла не получить): перезапускаемся, чтобы не затереть принятое своим снимком.
   if (!frozen && MV.readMark() !== importMark) { restart(); return; }
