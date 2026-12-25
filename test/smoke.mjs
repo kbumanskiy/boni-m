@@ -307,6 +307,35 @@ ok(document.querySelector('#text').textContent.includes('Е'), 'ключ: отс
 await sleep(1100);
 ok(document.querySelector('#text').textContent.includes('Е '), 'ключ: длинная пауза поставила один пробел');
 
+// Кнопка «Пробел»: вернуть стёртый пробел. Строка сравнивается целиком, вместе с курсором.
+const keyLine = () => document.querySelector('#text').textContent;
+const space = () => document.querySelector('#space').click();
+const dotHeld = async () => { fire(pad, 'pointerdown'); await sleep(60); fire(pad, 'pointerup'); };
+ok(document.querySelector('#space')?.textContent.trim() === 'Пробел', 'ключ: кнопка «Пробел» есть');
+document.querySelector('#erase').click();
+ok(keyLine() === 'Е▌', 'ключ: «Стереть» убрало пробел');
+space();
+ok(keyLine() === 'Е ▌', 'ключ: «Пробел» вернул пробел');
+space();
+ok(keyLine() === 'Е ▌', 'ключ: второе нажатие «Пробела» не добавляет второй пробел');
+await dotHeld();
+space(); // сразу, не дожидаясь паузы конца знака
+ok(keyLine() === 'Е Е ▌', 'ключ: «Пробел» не теряет незаконченный знак');
+await sleep(1900);
+ok(keyLine() === 'Е Е ▌', 'ключ: после «Пробела» отложенные таймеры ничего не добавляют');
+ok(document.querySelector('#keyout').textContent === 'Нажимайте и держите', 'ключ: после «Пробела» площадка чистая');
+for (let i = 0; i < 9; i++) await dotHeld(); // такого знака в азбуке нет
+space();
+ok(keyLine() === 'Е Е ▌' && document.querySelector('#keyout').textContent === '?', 'ключ: неизвестный код при «Пробеле» не ломает строку');
+await sleep(800);
+ok(document.querySelector('#keyout').textContent === 'Нажимайте и держите', 'ключ: «?» после «Пробела» гаснет сам');
+document.querySelector('#clear').click();
+space();
+ok(keyLine() === 'отстукивайте слово…', 'ключ: «Пробел» на пустой строке ничего не делает');
+await dotHeld();
+await sleep(1900); // знак и авто-пробел — как до кнопки
+ok(keyLine() === 'Е ▌', 'ключ: авто-пробел по паузе работает');
+
 // Стирание: убрать пробел, затем букву.
 document.querySelector('#erase').click();
 document.querySelector('#erase').click();

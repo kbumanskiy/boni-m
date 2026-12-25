@@ -58,3 +58,11 @@ test('очистка обнуляет строку и не даёт ведуще
   l = addSpace(l);
   assert.equal(l.text, '', 'после очистки пробел в начало не ставится');
 });
+
+test('кнопка «Пробел» после стирания пробела: двойное нажатие даёт один пробел', () => {
+  let l = addSpace(addChar(emptyLine(), 'Е'));
+  l = eraseLast(l);
+  l = addSpace(addSpace(l));
+  assert.equal(l.text, 'Е ');
+  assert.equal(addSpace(eraseLast(addChar(emptyLine(), 'Е'))).text, '', 'на опустевшей строке пробел не ставится');
+});

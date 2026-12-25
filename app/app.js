@@ -1796,10 +1796,20 @@ function renderKey() {
       <div class="keytext" id="text"></div>
       <button type="button" class="keypad" id="pad" aria-label="Ключ: нажимайте и держите"><span class="keyout" id="keyout" aria-live="polite">Нажимайте и держите</span></button>
       <div class="btn-row keybtns">
+        <button class="btn secondary" id="space">${ICON.space?.(24) ?? ''} Пробел</button>
         <button class="btn secondary" id="erase">${ICON.erase(24)} Стереть</button>
         <button class="btn secondary" id="clear">${ICON.clear(24)} Очистить</button>
       </div>${speedCtl}`;
     renderKeyLine();
+    // «Пробел» — вернуть пробел вручную (например после нечаянного «Стереть»).
+    $('#space').addEventListener('click', () => {
+      const pending = K.elements.length > 0;
+      clearKeyTimers();
+      if (pending) decodeKey(); else setKeyout('·'); // незаконченный знак сначала в строку
+      // Снимаем только авто-пробел: таймер, гасящий «?» после неизвестного кода, пусть доработает.
+      clearTimeout(K.spaceTimer); K.spaceTimer = null;
+      K.line = KT.addSpace(K.line); renderKeyLine(); vibrate(10);
+    });
     $('#erase').addEventListener('click', () => { clearKeyTimers(); K.elements = []; K.holds = []; setKeyout('·'); K.line = KT.eraseLast(K.line); renderKeyLine(); vibrate(10); });
     $('#clear').addEventListener('click', () => { clearKeyTimers(); K.elements = []; K.holds = []; setKeyout('·'); K.line = KT.clearLine(); renderKeyLine(); vibrate(10); });
   }

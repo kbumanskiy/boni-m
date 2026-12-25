@@ -313,6 +313,23 @@ const SCREENS = {
   key0: async (page) => pickKeyTarget(page, '0'),
   keyfree: async (page) => { await page.click('[data-tab="key"]'); await page.waitForTimeout(200);
                              await page.click('.seg [data-m="free"]'); await page.waitForTimeout(300); },
+  // «Свободно» с набранным: два «слова» через кнопку «Пробел» (точка = Е).
+  keyfreetext: async (page) => {
+    await SCREENS.keyfree(page);
+    for (let word = 0; word < 2; word++) {
+      for (let i = 0; i < 2; i++) {
+        await page.dispatchEvent('#pad', 'pointerdown', { pointerId: 1 });
+        await page.waitForTimeout(60);
+        await page.dispatchEvent('#pad', 'pointerup', { pointerId: 1 });
+        await page.waitForTimeout(700);
+      }
+      await page.click('#space');
+    }
+    const t = await page.locator('#text').textContent();
+    if (t !== 'ЕЕ ЕЕ ▌') throw new Error(`keyfreetext: в строке «${t}»`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
+  },
   ref:     async (page) => { await page.click('[data-tab="ref"]'); await page.waitForTimeout(300); },
   cabinet: async (page) => { await page.click('[data-tab="cabinet"]'); await page.waitForTimeout(300); },
   homelatin: async () => {},
@@ -627,7 +644,7 @@ FAST_AUDIO.add('learnright');
 // Главная, Ключ, Азбука, Журнал, настройки, «Свой позывной», радиограмма и Радиоигра —
 // на 360, 320 и с крупным шрифтом. Посев, звук и подставленные адреса — как у основного кадра.
 // Экраны, которые и так снимаются на 360 (Радиоигра), получают только 320 и big.
-for (const base of ['home', 'homecall', 'homelatin', 'cabinetlatin', 'key', 'keyz', 'key3', 'keyo', 'key0', 'keyfree', 'keyverdict', 'ref', 'refdigits', 'refpunct', 'refen', 'refcard',
+for (const base of ['home', 'homecall', 'homelatin', 'cabinetlatin', 'key', 'keyz', 'key3', 'keyo', 'key0', 'keyfree', 'keyfreetext', 'keyverdict', 'ref', 'refdigits', 'refpunct', 'refen', 'refcard',
   'cabinet', 'settings', 'settingsfast', 'settingsknows', 'settingsrecask', 'settingschants', 'refcardalt', 'callsign', 'radiogram', 'radiogramall', 'radiogramresult', 'radiogramlongresult',
   'puzzlecats', 'puzzleq', 'puzzleqwrong', 'puzzlecode', 'puzzlereveal',
   // Подсказка «Учиться» со всем алфавитом: самые длинные напевы (русские и латинские).
