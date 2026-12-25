@@ -218,3 +218,12 @@ test('у переноса нет новых полей состояния', () =
   assert.deepEqual(Object.keys(fullV26()).sort(), Object.keys(V27.defaultState()).sort());
   assert.deepEqual(Object.keys(V26.defaultState()).sort(), Object.keys(V27.defaultState()).sort());
 });
+
+// ——— morse-v33: кнопка «Пробел» берёт новый значок ———
+test('смешанный кэш v33: в icons.js v32 (main 186813c) нет значка space — app.js зовёт его через ?.', async () => {
+  const raw = readFileSync(new URL('../fixtures/v32/icons.js', import.meta.url), 'utf8');
+  assert.equal(sha(raw.slice(raw.indexOf('\n') + 1)), '80b64d07b92dee0d2cc98735c51c7682ede79180a979448a5dd251de3de7cc80');
+  const old = await import('../fixtures/v32/icons.js');
+  assert.equal(old.ICON.space, undefined);
+  assert.match(readFileSync(new URL('../app/app.js', import.meta.url), 'utf8'), /ICON\.space\?\.\(24\)/);
+});
